@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+async function render(pathname = "/") {
+  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
+  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}-${pathname}`);
+  const { default: worker } = await import(workerUrl.href);
+  return worker.fetch(
+    new Request(`http://localhost${pathname}`, { headers: { accept: "text/html", host: "localhost" } }),
+    { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+}
+
+test("server-renders the customer entry with product metadata", async () => {
+  const response = await render("/");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<title>灵境 · 角色对话试用版<\/title>/);
+  assert.match(html, /正在打开灵境/);
+  assert.match(html, /\/og\.png/);
+  assert.doesNotMatch(html, /codex-preview|Your site is taking shape|SkeletonPreview/);
+});
+
+test("server-renders a distinct admin entry", async () => {
+  const response = await render("/admin");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<title>角色管理 · 灵境后台<\/title>/);
+  assert.match(html, /正在进入管理后台/);
+});
+
+test("keeps provider secrets server-side and preserves both adapters", async () => {
+  const [provider, customer] = await Promise.all([
+    readFile(new URL("../lib/chat-provider.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/CustomerApp.tsx", import.meta.url), "utf8"),
+  ]);
+  assert.match(provider, /class MockReplyAdapter/);
+  assert.match(provider, /class KimiReplyAdapter/);
+  assert.match(provider, /KIMI_API_KEY/);
+  assert.doesNotMatch(customer, /KIMI_API_KEY|api\.moonshot\.cn/);
+});
