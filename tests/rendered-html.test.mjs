@@ -61,3 +61,18 @@ test("android shell connects to the same configurable web service", async () => 
   assert.match(androidBuild, /LINGJING_SERVER_URL/);
   assert.doesNotMatch(activity, /KIMI_API_KEY|api\.moonshot\.cn/);
 });
+
+test("public deployment requires a private admin seed and hides demo shortcuts", async () => {
+  const [database, bootstrap, customer, admin] = await Promise.all([
+    readFile(new URL("../lib/database.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/bootstrap/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/CustomerApp.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/AdminApp.tsx", import.meta.url), "utf8"),
+  ]);
+  assert.match(database, /APP_ENV === "production"/);
+  assert.match(database, /SEED_ADMIN_PASSWORD runtime secret/);
+  assert.match(database, /if \(!publicDeployment\)/);
+  assert.match(bootstrap, /demoAccountsEnabled: !isPublicDeployment\(\)/);
+  assert.match(customer, /data\.demoAccountsEnabled/);
+  assert.match(admin, /setDemoAccountsEnabled/);
+});

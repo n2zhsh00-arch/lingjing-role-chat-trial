@@ -3,6 +3,8 @@ import { hashPassword } from "./security";
 
 export type RuntimeBindings = {
   DB?: D1Database;
+  APP_ENV?: string;
+  SEED_ADMIN_PASSWORD?: string;
   CHAT_PROVIDER?: string;
   KIMI_API_KEY?: string;
   KIMI_BASE_URL?: string;
@@ -17,6 +19,10 @@ export function getDatabase() {
   const database = getRuntimeEnv().DB;
   if (!database) throw new Error("D1 binding DB is unavailable. Check .openai/hosting.json.");
   return database;
+}
+
+export function isPublicDeployment() {
+  return getRuntimeEnv().APP_ENV === "production";
 }
 
 const schemaStatements = [
@@ -144,17 +150,36 @@ let initialization: Promise<void> | undefined;
 
 async function initialize() {
   const database = getDatabase();
+  const runtime = getRuntimeEnv();
+  const publicDeployment = runtime.APP_ENV === "production";
+  const configuredAdminPassword = runtime.SEED_ADMIN_PASSWORD?.trim();
+  if (publicDeployment && !configuredAdminPassword) {
+    throw new Error("Public deployment requires the SEED_ADMIN_PASSWORD runtime secret.");
+  }
   await database.batch(schemaStatements.map((statement) => database.prepare(statement)));
 
   const [demoPassword, adminPassword] = await Promise.all([
     hashPassword("demo1234", "lingjing-demo-user-salt"),
-    hashPassword("demo1234", "lingjing-demo-admin-salt"),
+    hashPassword(configuredAdminPassword || "demo1234", "lingjing-demo-admin-salt"),
   ]);
+  const userSeeds = [
+    database.prepare(
+      `INSERT INTO users (id, email, name, password_hash, password_salt, role, credits)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         password_hash = excluded.password_hash,
+         password_salt = excluded.password_salt,
+         role = 'admin'`,
+    ).bind("user_admin", "admin@lingjing.local", "灵境管理员", adminPassword.hash, adminPassword.salt, "admin", 99999),
+  ];
+  if (!publicDeployment) {
+    userSeeds.unshift(
+      database.prepare("INSERT OR IGNORE INTO users (id, email, name, password_hash, password_salt, role, credits) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind("user_demo", "demo@lingjing.local", "阿遥", demoPassword.hash, demoPassword.salt, "user", 1888),
+    );
+  }
   await database.batch([
-    database.prepare("INSERT OR IGNORE INTO users (id, email, name, password_hash, password_salt, role, credits) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .bind("user_demo", "demo@lingjing.local", "阿遥", demoPassword.hash, demoPassword.salt, "user", 1888),
-    database.prepare("INSERT OR IGNORE INTO users (id, email, name, password_hash, password_salt, role, credits) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .bind("user_admin", "admin@lingjing.local", "灵境管理员", adminPassword.hash, adminPassword.salt, "admin", 99999),
+    ...userSeeds,
     ...seedCharacters.map((character) => database.prepare(
       `INSERT OR IGNORE INTO characters
        (id, name, avatar, accent, tagline, presentation, background, personality, speech_habits, chat_style, system_prompt, greeting, is_published)

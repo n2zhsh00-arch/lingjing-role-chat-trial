@@ -11,6 +11,7 @@ type Bootstrap = {
   chatModes: DailyChatMode[];
   provider: string;
   demoMode: boolean;
+  demoAccountsEnabled: boolean;
 };
 
 type ModePickerRequest = { characterId: string; newChat?: boolean; conversationId?: string };
@@ -255,7 +256,7 @@ export default function CustomerApp() {
         <div className="auth-role-stack">
           {data.characters.map((character) => <div className={`mini-role accent-${character.accent}`} key={character.id}><span>{character.avatar}</span><div><b>{character.name}</b><small>{character.tagline}</small></div></div>)}
         </div>
-        <div className="auth-demo-note"><i /> 本地试用 · 当前使用 {data.provider}</div>
+        <div className="auth-demo-note"><i /> {data.demoAccountsEnabled ? "本地试用" : "公网试用"} · 当前使用 {data.provider}</div>
       </section>
       <section className="auth-panel">
         <div className="mobile-wordmark">灵境</div>
@@ -269,9 +270,7 @@ export default function CustomerApp() {
             <button className="primary-button wide" disabled={authBusy}>{authBusy ? "请稍候…" : authMode === "login" ? "登录并继续" : "注册并进入"}<span>→</span></button>
           </form>
           <div className="auth-switch">{authMode === "login" ? "还没有账号？" : "已经注册？"}<button onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}>{authMode === "login" ? "创建账号" : "返回登录"}</button></div>
-          <div className="demo-divider"><span>或使用演示账号</span></div>
-          <div className="demo-logins"><button disabled={authBusy} onClick={() => quickLogin("demo@lingjing.local")}><b>体验用户</b><small>直接进入选角页</small></button><button disabled={authBusy} onClick={() => quickLogin("admin@lingjing.local", true)}><b>管理员</b><small>打开独立后台</small></button></div>
-          <p className="credential-hint">演示账号统一密码：demo1234</p>
+          {data.demoAccountsEnabled && <><div className="demo-divider"><span>或使用演示账号</span></div><div className="demo-logins"><button disabled={authBusy} onClick={() => quickLogin("demo@lingjing.local")}><b>体验用户</b><small>直接进入选角页</small></button><button disabled={authBusy} onClick={() => quickLogin("admin@lingjing.local", true)}><b>管理员</b><small>打开独立后台</small></button></div><p className="credential-hint">演示账号统一密码：demo1234</p></>}
         </div>
       </section>
     </main>
@@ -303,7 +302,7 @@ export default function CustomerApp() {
       {screen === "explore" || !active ? (
         <section className="explore-view">
           <header className="mobile-appbar"><span className="wordmark">灵境</span><button onClick={() => setTopupOpen(true)}>{user.credits} 点</button></header>
-          <div className="explore-head"><div><span className="eyebrow">CHOOSE YOUR STORY</span><h1>今天，想和谁见面？</h1><p>每个角色都有独立的记忆与故事。再次进入时，将默认继续最近的对话。</p></div><div className="engine-pill"><i /> {data.provider}<small>本地试用模式</small></div></div>
+          <div className="explore-head"><div><span className="eyebrow">CHOOSE YOUR STORY</span><h1>今天，想和谁见面？</h1><p>每个角色都有独立的记忆与故事。再次进入时，将默认继续最近的对话。</p></div><div className="engine-pill"><i /> {data.provider}<small>{data.demoAccountsEnabled ? "本地试用模式" : "公网试用模式"}</small></div></div>
           {notice && <div className="notice">{notice}<button onClick={() => setNotice("")}>×</button></div>}
           <div className="character-grid">
             {data.characters.map((character, index) => {
@@ -317,7 +316,7 @@ export default function CustomerApp() {
               </button>;
             })}
           </div>
-          <p className="explore-footnote">对话由角色设定驱动 · 试用阶段使用 Mock 回复 · 聊天内容保存在本地服务端</p>
+          <p className="explore-footnote">对话由角色设定驱动 · 试用阶段使用 Mock 回复 · 聊天内容保存在服务端</p>
         </section>
       ) : (
         <section className="chat-view">

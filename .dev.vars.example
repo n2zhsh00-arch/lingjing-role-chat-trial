@@ -1,4 +1,6 @@
 # Cloudflare Worker local runtime bindings. Copy to .dev.vars for local Kimi testing.
+APP_ENV=local
+SEED_ADMIN_PASSWORD=
 CHAT_PROVIDER=mock
 KIMI_API_KEY=
 KIMI_BASE_URL=https://api.moonshot.cn/v1

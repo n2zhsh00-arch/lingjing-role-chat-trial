@@ -1,5 +1,5 @@
 import { getCurrentUser } from "../../../lib/auth";
-import { ensureDatabase, getDatabase } from "../../../lib/database";
+import { ensureDatabase, getDatabase, isPublicDeployment } from "../../../lib/database";
 import { getProviderLabel } from "../../../lib/chat-provider";
 import { routeError } from "../../../lib/http";
 import type { CharacterPublic, ConversationSummary, DailyChatMode } from "../../../lib/types";
@@ -37,7 +37,15 @@ export async function GET(request: Request) {
       conversations = results;
       chatModes = preferences;
     }
-    return Response.json({ user, characters, conversations, chatModes, provider: getProviderLabel(), demoMode: true });
+    return Response.json({
+      user,
+      characters,
+      conversations,
+      chatModes,
+      provider: getProviderLabel(),
+      demoMode: true,
+      demoAccountsEnabled: !isPublicDeployment(),
+    });
   } catch (error) {
     return routeError(error);
   }

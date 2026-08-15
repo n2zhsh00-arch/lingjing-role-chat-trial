@@ -43,6 +43,7 @@ export default function AdminApp() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [demoAccountsEnabled, setDemoAccountsEnabled] = useState(false);
 
   async function loadAdmin(selectId?: string) {
     try {
@@ -60,6 +61,9 @@ export default function AdminApp() {
 
   useEffect(() => {
     let cancelled = false;
+    json<{ demoAccountsEnabled: boolean }>("/api/bootstrap").then((bootstrap) => {
+      if (!cancelled) setDemoAccountsEnabled(bootstrap.demoAccountsEnabled);
+    }).catch(() => {});
     json<AdminPayload>("/api/admin/characters").then((next) => {
       if (cancelled) return;
       setPayload(next);
@@ -123,9 +127,9 @@ export default function AdminApp() {
 
   if (state === "loading") return <div className="admin-loading"><div className="brand-seal dark">境</div><p>正在进入管理后台…</p></div>;
   if (state === "signed-out") return (
-    <main className="admin-login-page"><section className="admin-login-brand"><Link href="/" className="admin-wordmark">灵境 <small>ADMIN CONSOLE</small></Link><div><span>独立管理入口</span><h1>让每个角色<br />都有清晰的灵魂。</h1><p>管理角色设定、提示词与发布状态。此入口与用户端体验明确分离。</p></div><Link className="back-customer" href="/">← 返回用户端</Link></section><section className="admin-login-panel"><form onSubmit={login}><span className="admin-kicker">ADMIN ACCESS</span><h2>登录管理后台</h2><p>试用版使用本地演示管理员账号。</p><label>管理员邮箱<input name="email" type="email" defaultValue="admin@lingjing.local" /></label><label>密码<input name="password" type="password" defaultValue="demo1234" /></label>{loginError && <div className="admin-error">{loginError}</div>}<button className="admin-primary">进入后台 →</button><div className="admin-demo-credential"><b>演示账号</b><span>admin@lingjing.local</span><span>demo1234</span></div></form></section></main>
+    <main className="admin-login-page"><section className="admin-login-brand"><Link href="/" className="admin-wordmark">灵境 <small>ADMIN CONSOLE</small></Link><div><span>独立管理入口</span><h1>让每个角色<br />都有清晰的灵魂。</h1><p>管理角色设定、提示词与发布状态。此入口与用户端体验明确分离。</p></div><Link className="back-customer" href="/">← 返回用户端</Link></section><section className="admin-login-panel"><form onSubmit={login}><span className="admin-kicker">ADMIN ACCESS</span><h2>登录管理后台</h2><p>{demoAccountsEnabled ? "试用版使用本地演示管理员账号。" : "请输入已单独配置的管理员账号。"}</p><label>管理员邮箱<input name="email" type="email" defaultValue="admin@lingjing.local" /></label><label>密码<input name="password" type="password" defaultValue={demoAccountsEnabled ? "demo1234" : ""} /></label>{loginError && <div className="admin-error">{loginError}</div>}<button className="admin-primary">进入后台 →</button>{demoAccountsEnabled && <div className="admin-demo-credential"><b>演示账号</b><span>admin@lingjing.local</span><span>demo1234</span></div>}</form></section></main>
   );
-  if (state === "forbidden") return <main className="forbidden-page"><div className="brand-seal dark">!</div><h1>当前账号没有后台权限</h1><p>请退出用户账号，再用演示管理员账号登录。</p><button onClick={logout}>退出并切换账号</button><Link href="/">返回用户端</Link></main>;
+  if (state === "forbidden") return <main className="forbidden-page"><div className="brand-seal dark">!</div><h1>当前账号没有后台权限</h1><p>请退出用户账号，再使用管理员账号登录。</p><button onClick={logout}>退出并切换账号</button><Link href="/">返回用户端</Link></main>;
 
   return (
     <main className="admin-shell">
