@@ -15,8 +15,8 @@ android {
         applicationId = "com.lingjing.trial"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0-public-trial"
+        versionCode = 4
+        versionName = "0.3.1-security-refresh"
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"$escapedServerUrl\"")
     }
 
