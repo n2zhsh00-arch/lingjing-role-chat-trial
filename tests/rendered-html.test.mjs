@@ -47,3 +47,17 @@ test("keeps provider secrets server-side and preserves both adapters", async () 
   assert.match(chatModeRoute, /24 \* 60 \* 60 \* 1000/);
   assert.match(chatModeRoute, /今天的相处方式已经选好/);
 });
+
+test("android shell connects to the same configurable web service", async () => {
+  const [activity, manifest, androidBuild] = await Promise.all([
+    readFile(new URL("../android/app/src/main/java/com/lingjing/trial/MainActivity.java", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/src/main/AndroidManifest.xml", import.meta.url), "utf8"),
+    readFile(new URL("../android/app/build.gradle.kts", import.meta.url), "utf8"),
+  ]);
+  assert.match(activity, /preferences\.edit\(\)\.putString\(SERVER_URL/);
+  assert.match(activity, /webView\.loadUrl\(activeServerUrl \+ "\/"\)/);
+  assert.match(activity, /刷新角色与对话数据/);
+  assert.match(manifest, /android\.permission\.INTERNET/);
+  assert.match(androidBuild, /LINGJING_SERVER_URL/);
+  assert.doesNotMatch(activity, /KIMI_API_KEY|api\.moonshot\.cn/);
+});

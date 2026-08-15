@@ -18,6 +18,12 @@ npm run dev
 - 用户端：[http://localhost:3000](http://localhost:3000)
 - 独立管理后台：[http://localhost:3000/admin](http://localhost:3000/admin)
 
+如需让同一 Wi-Fi 下的安卓手机连接这台电脑，使用：
+
+```bash
+npm run dev:lan
+```
+
 本地 D1 数据保存在项目的 `.wrangler/` 目录中，刷新页面或重启开发服务后仍会保留。这个目录已加入 `.gitignore`。
 
 ## 两条演示路径
@@ -55,6 +61,47 @@ npm run dev
 - 立即验证只有已发布角色会出现在用户端。
 
 所有种子账号仅用于本地演示，不应沿用到公网生产环境。
+
+## 安卓试用 App
+
+`android/` 是一个可安装的原生安卓客户端壳（最低 Android 7.0）。它不会在手机里另建角色或聊天数据库，也不包含 Kimi Key；App 直接加载用户填写的网页版服务地址，继续使用网页的同源 API、登录体系和服务端数据库。
+
+因此数据链路是：
+
+```text
+安卓 App ──┐
+           ├── 同一个网页服务 / API ── 同一个 D1 数据库
+网页客户端 ─┤
+管理后台 ───┘
+```
+
+管理员在网页后台编辑、发布或下架角色后，安卓 App 点击顶部“刷新”或重新进入即可读取最新数据。用户账户、额度、24 小时相处方式、会话和消息记录也都与网页端共享；App 内的 Cookie 只负责保持这台手机的登录状态。
+
+### 本地联机体验
+
+1. 电脑运行 `npm run dev:lan`，并允许系统防火墙放行该开发服务。
+2. 查看电脑的局域网 IPv4 地址，例如 `192.168.1.20`；手机和电脑需在同一网络。
+3. 手机安装试用 APK，首次启动填写 `http://192.168.1.20:3000`。
+4. 电脑继续从 `http://localhost:3000/admin` 登录后台。此时后台与手机虽然访问地址不同，但连接的是同一服务进程和数据库。
+
+试用 APK 为方便局域网开发而允许 HTTP；正式发布时必须配置稳定的 HTTPS 服务域名，并关闭明文 HTTP。当前仓库没有自动部署服务，也没有把任何密钥写进 APK。
+
+### 自行构建
+
+用 Android Studio 打开 `android/`，或在已配置 JDK 17 和 Android SDK 35 的环境中运行：
+
+```powershell
+cd android
+.\gradlew.bat assembleDebug
+```
+
+若希望构建时预填正式服务地址：
+
+```powershell
+.\gradlew.bat assembleDebug -PLINGJING_SERVER_URL=https://your-domain.example
+```
+
+用户仍可从 App 顶部“服务器”按钮切换地址。对外商用前还需要生成并妥善保管正式签名、关闭调试能力、完成隐私与合规检查，并按应用商店规则生成签名的 AAB/APK；本次交付是可安装的试用 Debug APK。
 
 ## 数据与架构
 
@@ -132,4 +179,4 @@ npm run build
 npm test
 ```
 
-`npm test` 会重新构建，并检查用户端入口、独立后台入口、产品元数据，以及 Mock/Kimi 适配器的服务端隔离约束。
+`npm test` 会重新构建，并检查用户端入口、独立后台入口、产品元数据、安卓客户端共享服务地址，以及 Mock/Kimi 适配器的服务端隔离约束。
