@@ -3,9 +3,18 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { AppUser, CharacterAdmin } from "../../lib/types";
+import { AdminApiPanel, AdminUsagePanel, AdminUsersPanel } from "./AdminPanels";
 
 type AdminPayload = { user: AppUser; characters: CharacterAdmin[] };
 type AdminState = "loading" | "signed-out" | "forbidden" | "ready";
+type AdminSection = "roles" | "users" | "usage" | "api";
+
+const sectionTitles: Record<AdminSection, { kicker: string; title: string }> = {
+  roles: { kicker: "内容工作台", title: "角色管理" },
+  users: { kicker: "客户运营", title: "用户与账户" },
+  usage: { kicker: "计量中心", title: "用量与计费" },
+  api: { kicker: "服务配置", title: "API 设置" },
+};
 
 const blankCharacter: CharacterAdmin = {
   id: "",
@@ -44,6 +53,7 @@ export default function AdminApp() {
   const [message, setMessage] = useState("");
   const [loginError, setLoginError] = useState("");
   const [demoAccountsEnabled, setDemoAccountsEnabled] = useState(false);
+  const [section, setSection] = useState<AdminSection>("roles");
 
   async function loadAdmin(selectId?: string) {
     try {
@@ -135,12 +145,14 @@ export default function AdminApp() {
     <main className="admin-shell">
       <aside className="admin-sidebar">
         <Link href="/admin" className="admin-wordmark">灵境 <small>ADMIN CONSOLE</small></Link>
-        <nav><button className="active"><span>◫</span>角色管理</button><button><span>⌁</span>对话概览 <i>即将开放</i></button><button><span>◉</span>额度记录 <i>即将开放</i></button></nav>
+        <nav><button className={section === "roles" ? "active" : ""} onClick={() => setSection("roles")}><span>◫</span>角色管理</button><button className={section === "users" ? "active" : ""} onClick={() => setSection("users")}><span>◎</span>用户与账户</button><button className={section === "usage" ? "active" : ""} onClick={() => setSection("usage")}><span>⌁</span>用量与计费</button><button className={section === "api" ? "active" : ""} onClick={() => setSection("api")}><span>⚙</span>API 设置</button></nav>
         <div className="admin-side-bottom"><div className="admin-user"><span>{payload?.user.name.slice(0, 1)}</span><div><b>{payload?.user.name}</b><small>超级管理员 · 演示</small></div></div><Link href="/">↗ 打开用户端</Link><button onClick={logout}>退出登录</button></div>
       </aside>
       <section className="admin-main">
-        <header className="admin-topbar"><div><span>内容工作台</span><h1>角色管理</h1></div><button onClick={() => { setSelectedId(""); setForm(blankCharacter); setMessage(""); }}>＋ 新建角色</button></header>
-        <div className="admin-stats"><article><span>全部角色</span><b>{String(stats.total).padStart(2, "0")}</b><small>个角色档案</small></article><article><span>已发布</span><b>{String(stats.published).padStart(2, "0")}</b><small><i className="green-dot" /> 用户端可见</small></article><article><span>草稿 / 下架</span><b>{String(stats.draft).padStart(2, "0")}</b><small>仅后台可见</small></article><article className="provider-stat"><span>回复引擎</span><b>MOCK</b><small>可切换 Kimi API</small></article></div>
+        <div className="admin-mobile-nav"><button className={section === "roles" ? "active" : ""} onClick={() => setSection("roles")}>角色</button><button className={section === "users" ? "active" : ""} onClick={() => setSection("users")}>用户</button><button className={section === "usage" ? "active" : ""} onClick={() => setSection("usage")}>用量</button><button className={section === "api" ? "active" : ""} onClick={() => setSection("api")}>API</button></div>
+        <header className="admin-topbar"><div><span>{sectionTitles[section].kicker}</span><h1>{sectionTitles[section].title}</h1></div>{section === "roles" && <button onClick={() => { setSelectedId(""); setForm(blankCharacter); setMessage(""); }}>＋ 新建角色</button>}</header>
+        {section === "roles" ? <>
+        <div className="admin-stats"><article><span>全部角色</span><b>{String(stats.total).padStart(2, "0")}</b><small>个角色档案</small></article><article><span>已发布</span><b>{String(stats.published).padStart(2, "0")}</b><small><i className="green-dot" /> 用户端可见</small></article><article><span>草稿 / 下架</span><b>{String(stats.draft).padStart(2, "0")}</b><small>仅后台可见</small></article><article className="provider-stat"><span>回复引擎</span><b>可配置</b><small>前往 API 设置切换</small></article></div>
         <div className="admin-workspace">
           <section className="role-list-panel"><div className="panel-heading"><div><h2>角色档案</h2><span>{stats.total} 个</span></div><button title="新建角色" onClick={() => { setSelectedId(""); setForm(blankCharacter); }}>＋</button></div><div className="admin-role-list">{payload?.characters.map((character) => <button className={selectedId === character.id ? "selected" : ""} key={character.id} onClick={() => selectCharacter(character)}><span className={`admin-role-avatar accent-${character.accent}`}>{character.avatar}</span><div><b>{character.name}</b><small>{character.tagline}</small><em className={character.isPublished ? "published" : "draft"}>{character.isPublished ? "● 已发布" : "○ 未发布"}</em></div><i>›</i></button>)}</div></section>
           <form className="role-editor" onSubmit={save}><div className="editor-heading"><div><span>{form.id ? "编辑角色" : "新建角色"}</span><h2>{form.name || "未命名角色"}</h2></div><label className="publish-switch"><input type="checkbox" checked={form.isPublished} onChange={(event) => update("isPublished", event.target.checked)} /><i /><span>{form.isPublished ? "已发布" : "未发布"}</span></label></div>{message && <div className="admin-message">{message}</div>}
@@ -150,6 +162,7 @@ export default function AdminApp() {
             <footer className="editor-footer"><span>最后更新：{form.updatedAt ? new Date(form.updatedAt.replace(" ", "T") + "Z").toLocaleString("zh-CN") : "尚未保存"}</span><div><button type="button" className="ghost-button" onClick={() => setForm(payload?.characters.find((character) => character.id === selectedId) ?? blankCharacter)}>撤销修改</button><button className="admin-primary" disabled={saving}>{saving ? "保存中…" : "保存角色"}</button></div></footer>
           </form>
         </div>
+        </> : section === "users" ? <AdminUsersPanel /> : section === "usage" ? <AdminUsagePanel /> : <AdminApiPanel />}
       </section>
     </main>
   );

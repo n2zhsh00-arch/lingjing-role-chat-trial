@@ -42,7 +42,7 @@ export async function GET(request: Request) {
       characters,
       conversations,
       chatModes,
-      provider: getProviderLabel(),
+      provider: await getProviderLabel(),
       demoMode: true,
       demoAccountsEnabled: !isPublicDeployment(),
     });

@@ -9,6 +9,7 @@ export type RuntimeBindings = {
   KIMI_API_KEY?: string;
   KIMI_BASE_URL?: string;
   KIMI_MODEL?: string;
+  CONFIG_ENCRYPTION_KEY?: string;
   ADMIN_RESET_TOKEN_HASH?: string;
   ADMIN_RESET_EXPIRES_AT?: string;
 };
@@ -105,6 +106,36 @@ const schemaStatements = [
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`,
   "CREATE INDEX IF NOT EXISTS idx_credit_ledger_user_created ON credit_ledger(user_id, created_at)",
+  `CREATE TABLE IF NOT EXISTS usage_events (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    credits_charged INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'completed',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_usage_events_user_created ON usage_events(user_id, created_at)",
+  "CREATE INDEX IF NOT EXISTS idx_usage_events_created ON usage_events(created_at)",
+  `CREATE TABLE IF NOT EXISTS billing_settings (
+    id TEXT PRIMARY KEY,
+    input_credits_per_1k INTEGER NOT NULL,
+    output_credits_per_1k INTEGER NOT NULL,
+    minimum_charge INTEGER NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE TABLE IF NOT EXISTS provider_settings (
+    id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    base_url TEXT NOT NULL,
+    model TEXT NOT NULL,
+    api_key_ciphertext TEXT,
+    api_key_iv TEXT,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
 ];
 
 const seedCharacters = [
@@ -184,6 +215,20 @@ async function initialize() {
   }
   await database.batch([
     ...userSeeds,
+    database.prepare(
+      `INSERT OR IGNORE INTO billing_settings
+       (id, input_credits_per_1k, output_credits_per_1k, minimum_charge)
+       VALUES ('default', 6, 18, 1)`,
+    ),
+    database.prepare(
+      `INSERT OR IGNORE INTO provider_settings
+       (id, provider, base_url, model)
+       VALUES ('default', ?, ?, ?)`,
+    ).bind(
+      runtime.CHAT_PROVIDER === "kimi" ? "kimi" : "mock",
+      runtime.KIMI_BASE_URL || "https://api.moonshot.cn/v1",
+      runtime.KIMI_MODEL || "kimi-k2.6",
+    ),
     ...seedCharacters.map((character) => database.prepare(
       `INSERT OR IGNORE INTO characters
        (id, name, avatar, accent, tagline, presentation, background, personality, speech_habits, chat_style, system_prompt, greeting, is_published)

@@ -1,6 +1,6 @@
 # 灵境 · 角色对话试用版
 
-一个可在本地直接运行的中文角色扮演聊天产品原型。它完整演示了用户注册/登录、先选角色再聊天、每 24 小时选择相处方式、服务端会话历史、最近会话续聊、手动新建对话、额度消耗与演示充值，以及独立的角色管理后台。
+一个可在本地直接运行的中文角色扮演聊天产品原型。它完整演示了用户注册/登录、先选角色再聊天、每 24 小时选择相处方式、服务端会话历史、最近会话续聊、手动新建对话、Token 计量与演示额度，以及独立的运营管理后台。
 
 默认使用隔离的 Mock 回复引擎，不需要任何 Kimi Key，也不会调用外部 AI 服务。
 
@@ -58,7 +58,14 @@ npm run dev:lan
 - 编辑名称、头像文字、展示描述、背景、性格、说话习惯、聊天风格、开场白；
 - 编辑仅服务端使用的系统提示词；
 - 发布或下架角色；
-- 立即验证只有已发布角色会出现在用户端。
+- 立即验证只有已发布角色会出现在用户端；
+- 查询并修改客户名称、登录邮箱，安全重置客户密码；
+- 查看客户余额、会话量、输入/输出 Token 与累计计费；
+- 人工充值或扣减演示额度，并写入可追溯额度流水；
+- 查看逐次 API 用量明细、修改演示计费参数；
+- 在“API 设置”中切换 Mock / Kimi、填写模型与 Kimi API Key。
+
+后台不能查看任何用户明文密码，只能执行重置；重置后会吊销该客户已有登录会话。最高管理员自身账户使用独立的一次性安全设置流程，不在普通客户列表中修改。
 
 所有种子账号仅用于本地演示，不应沿用到公网生产环境。
 
@@ -116,6 +123,7 @@ cd android
 
 - Cloudflare D1 / SQLite 是用户、会话、消息、角色、余额和额度流水的权威数据源。
 - 每条用户消息和角色回复都会写入服务端数据库。
+- 每次回复还会写入 `usage_events`，记录引擎、模型、输入 Token、输出 Token、站内演示扣费与执行状态。
 - 浏览器 `localStorage` 只保存最近访问角色这一条 UI 提示，不参与账号、余额或聊天历史判断。
 - 每位用户对每位角色的当日相处方式保存在 `daily_chat_preferences`，选择后精确生效 24 小时；聊天接口会在服务端再次校验，浏览器不能绕过。
 - 登录使用 HttpOnly、SameSite=Lax 会话 Cookie；试用密码使用 PBKDF2-SHA256 哈希保存。
@@ -126,7 +134,7 @@ cd android
 
 ```text
 浏览器（用户端 / 后台）
-        │ 仅同源 JSON 请求；无 API Key
+        │ 仅同源 JSON 请求；API Key 只可提交、永不回显
         ▼
 服务端路由 ─── D1：用户、角色、会话、消息、额度流水
         │
@@ -135,11 +143,15 @@ cd android
               └── KimiReplyAdapter（生产接入缝）
 ```
 
-## 切换到 Kimi（服务端配置）
+## 从管理后台切换到 Kimi
 
-适配器位于 `lib/chat-provider.ts`。浏览器代码不知道 API Key，也不会收到系统提示词。
+登录 `/admin` 后打开“API 设置”，选择 Kimi、填写模型名称和 API Key，再保存即可。配置会立即供网页版和安卓 App 共用，无需重新打包 APK。
 
-本地联调时复制配置模板：
+API Key 在服务端用 AES-GCM 加密后才写入 D1；解密主密钥 `CONFIG_ENCRYPTION_KEY` 只能作为托管平台 Secret 存在。后台 GET 接口只返回“是否已配置”，不会返回密钥、密文或解密主密钥。适配器位于 `lib/chat-provider.ts`，浏览器也不会收到角色系统提示词。
+
+为了限制服务端请求伪造风险，当前试用版只允许 Kimi 官方 HTTPS 基础地址 `https://api.moonshot.cn/v1`。模型名称可以在后台调整。
+
+本地开发也保留环境变量回退缝。复制配置模板：
 
 ```powershell
 Copy-Item .dev.vars.example .dev.vars
@@ -152,15 +164,18 @@ CHAT_PROVIDER=kimi
 KIMI_API_KEY=your_server_side_key
 KIMI_BASE_URL=https://api.moonshot.cn/v1
 KIMI_MODEL=kimi-k2.6
+CONFIG_ENCRYPTION_KEY=your_random_32_byte_base64url_key
 ```
 
-重启开发服务即可。Kimi 开放平台当前提供兼容 OpenAI Chat Completions 的接口，服务端适配器按其官方 `/v1/chat/completions` 方式调用；上线前请再次核对[官方 API 概述](https://platform.kimi.com/docs/api/overview)和[创建对话补全文档](https://platform.kimi.com/docs/api/chat)。
+若要在本地通过后台保存 Key，可用 `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` 生成仅供本机 `.dev.vars` 使用的加密主密钥；不要提交该值。
+
+在新的本地数据库中重启开发服务即可；数据库已经存在时，以后台保存的配置为准。Kimi 开放平台当前提供兼容 OpenAI Chat Completions 的接口，服务端适配器按其官方 `/v1/chat/completions` 方式调用；上线前请再次核对[官方 API 概述](https://platform.kimi.com/docs/api/overview)和[创建对话补全文档](https://platform.kimi.com/docs/api/chat)。
 
 生产环境中应通过托管平台的 Secret 管理配置 `KIMI_API_KEY`，禁止使用 `NEXT_PUBLIC_` 前缀、禁止提交到 Git、禁止由浏览器直接调用 Kimi。
 
 ## 额度与支付说明
 
-当前“充值”只调用本地 `/api/wallet` 模拟增加额度，并写入 `credit_ledger`；没有接入微信支付、支付宝，也不会创建真实订单或扣款。
+当前客户侧“充值”和后台人工充值都只调整站内演示额度并写入 `credit_ledger`；没有接入微信支付、支付宝，也不会创建真实订单或扣款。后台计费规则按输入/输出 Token 计算站内点数，Mock 引擎使用近似 Token，Kimi 引擎优先采用 API 返回的真实用量。这不是 Kimi 平台账单或人民币金额。
 
 正式支付至少需要：
 
@@ -175,7 +190,7 @@ KIMI_MODEL=kimi-k2.6
 ## 生产化仍需完成
 
 - 将演示账号替换为正式身份系统，补充邮箱验证、找回密码、CSRF 防护、登录限流和会话吊销。
-- 为聊天接口增加限流、内容安全策略、超时/重试、流式输出、上下文裁剪与真实 token 计量。
+- 为聊天接口增加限流、内容安全策略、超时/重试、流式输出与更完整的上下文裁剪。
 - 将数据库运行时自初始化改为受控迁移发布流程，并建立备份、删除与数据导出机制。
 - 对管理员权限增加组织级授权、操作审计和更细粒度角色。
 - 完成隐私政策、用户协议、未成年人保护与角色内容治理。

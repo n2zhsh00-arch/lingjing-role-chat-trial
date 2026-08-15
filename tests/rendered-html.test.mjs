@@ -117,3 +117,32 @@ test("password reset uses a hashed, expiring, one-time token without browser per
   assert.doesNotMatch(component, /localStorage|sessionStorage/);
   assert.match(database, /CREATE TABLE IF NOT EXISTS admin_password_resets/);
 });
+
+test("operations backend manages users, metered billing, and encrypted provider settings", async () => {
+  const [usersRoute, usageRoute, providerRoute, secretModule, provider, chatRoute, adminPanels, database] = await Promise.all([
+    readFile(new URL("../app/api/admin/users/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/admin/usage/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/admin/provider-settings/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../lib/server-secrets.ts", import.meta.url), "utf8"),
+    readFile(new URL("../lib/chat-provider.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/chat/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/AdminPanels.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../lib/database.ts", import.meta.url), "utf8"),
+  ]);
+  assert.match(usersRoute, /requireAdmin\(request\)/);
+  assert.match(usersRoute, /hashPassword\(password\)/);
+  assert.match(usersRoute, /DELETE FROM sessions WHERE user_id = \?/);
+  assert.match(usersRoute, /admin_adjustment/);
+  assert.match(usageRoute, /input_credits_per_1k/);
+  assert.match(usageRoute, /recentEvents/);
+  assert.match(secretModule, /AES-GCM/);
+  assert.match(secretModule, /CONFIG_ENCRYPTION_KEY/);
+  assert.match(providerRoute, /encryptServerSecret\(apiKey\)/);
+  assert.match(providerRoute, /hasApiKey/);
+  assert.doesNotMatch(adminPanels, /api_key_ciphertext|CONFIG_ENCRYPTION_KEY|KIMI_API_KEY/);
+  assert.match(provider, /prompt_tokens/);
+  assert.match(provider, /completion_tokens/);
+  assert.match(chatRoute, /INSERT INTO usage_events/);
+  assert.match(database, /CREATE TABLE IF NOT EXISTS usage_events/);
+  assert.match(database, /CREATE TABLE IF NOT EXISTS provider_settings/);
+});
