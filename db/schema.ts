@@ -19,6 +19,11 @@ export const sessions = sqliteTable("sessions", {
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [index("idx_sessions_user_id").on(table.userId)]);
 
+export const adminPasswordResets = sqliteTable("admin_password_resets", {
+  tokenHash: text("token_hash").primaryKey(),
+  usedAt: text("used_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
 export const characters = sqliteTable("characters", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),

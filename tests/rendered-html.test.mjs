@@ -31,6 +31,14 @@ test("server-renders a distinct admin entry", async () => {
   assert.match(html, /正在进入管理后台/);
 });
 
+test("server-renders the one-time admin password reset entry", async () => {
+  const response = await render("/admin/reset");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<title>管理员密码重置 · 灵境<\/title>/);
+  assert.match(html, /一次性安全入口/);
+});
+
 test("keeps provider secrets server-side and preserves both adapters", async () => {
   const [provider, customer, chatModeRoute] = await Promise.all([
     readFile(new URL("../lib/chat-provider.ts", import.meta.url), "utf8"),
@@ -74,6 +82,7 @@ test("public deployment requires a private admin seed and hides demo shortcuts",
   assert.match(database, /APP_ENV === "production"/);
   assert.match(database, /SEED_ADMIN_PASSWORD runtime secret/);
   assert.match(database, /if \(!publicDeployment\)/);
+  assert.doesNotMatch(database, /password_hash = excluded\.password_hash/);
   assert.match(bootstrap, /demoAccountsEnabled: !isPublicDeployment\(\)/);
   assert.match(customer, /data\.demoAccountsEnabled/);
   assert.match(admin, /setDemoAccountsEnabled/);
@@ -88,4 +97,21 @@ test("admin can revoke every active admin session server-side", async () => {
   assert.match(route, /DELETE FROM sessions WHERE user_id = \?/);
   assert.match(route, /bind\(admin\.id\)/);
   assert.match(route, /clearAuthCookie\(request\)/);
+});
+
+test("password reset uses a hashed, expiring, one-time token without browser persistence", async () => {
+  const [route, component, database] = await Promise.all([
+    readFile(new URL("../app/api/admin/password-reset/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/PasswordResetApp.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../lib/database.ts", import.meta.url), "utf8"),
+  ]);
+  assert.match(route, /ADMIN_RESET_TOKEN_HASH/);
+  assert.match(route, /ADMIN_RESET_EXPIRES_AT/);
+  assert.match(route, /sha256Base64Url\(token\)/);
+  assert.match(route, /admin_password_resets/);
+  assert.match(route, /DELETE FROM sessions WHERE user_id IN/);
+  assert.match(component, /window\.location\.hash/);
+  assert.match(component, /window\.history\.replaceState/);
+  assert.doesNotMatch(component, /localStorage|sessionStorage/);
+  assert.match(database, /CREATE TABLE IF NOT EXISTS admin_password_resets/);
 });

@@ -6,6 +6,10 @@ function bytesToBase64(bytes: Uint8Array) {
   return btoa(binary);
 }
 
+function toBase64Url(value: string) {
+  return value.replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
 function base64ToBytes(value: string) {
   const binary = atob(value);
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
@@ -14,7 +18,21 @@ function base64ToBytes(value: string) {
 export function randomToken(bytes = 32) {
   const buffer = new Uint8Array(bytes);
   crypto.getRandomValues(buffer);
-  return bytesToBase64(buffer).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+  return toBase64Url(bytesToBase64(buffer));
+}
+
+export async function sha256Base64Url(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(value));
+  return toBase64Url(bytesToBase64(new Uint8Array(digest)));
+}
+
+export function constantTimeEqual(left: string, right: string) {
+  const length = Math.max(left.length, right.length);
+  let mismatch = left.length ^ right.length;
+  for (let index = 0; index < length; index += 1) {
+    mismatch |= (left.charCodeAt(index) || 0) ^ (right.charCodeAt(index) || 0);
+  }
+  return mismatch === 0;
 }
 
 async function derivePasswordHash(password: string, salt: string, iterations: number) {

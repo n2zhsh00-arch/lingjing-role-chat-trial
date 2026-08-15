@@ -9,6 +9,8 @@ export type RuntimeBindings = {
   KIMI_API_KEY?: string;
   KIMI_BASE_URL?: string;
   KIMI_MODEL?: string;
+  ADMIN_RESET_TOKEN_HASH?: string;
+  ADMIN_RESET_EXPIRES_AT?: string;
 };
 
 export function getRuntimeEnv() {
@@ -44,6 +46,10 @@ const schemaStatements = [
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`,
   "CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id)",
+  `CREATE TABLE IF NOT EXISTS admin_password_resets (
+    token_hash TEXT PRIMARY KEY,
+    used_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
   `CREATE TABLE IF NOT EXISTS characters (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -167,8 +173,6 @@ async function initialize() {
       `INSERT INTO users (id, email, name, password_hash, password_salt, role, credits)
        VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
-         password_hash = excluded.password_hash,
-         password_salt = excluded.password_salt,
          role = 'admin'`,
     ).bind("user_admin", "admin@lingjing.local", "灵境管理员", adminPassword.hash, adminPassword.salt, "admin", 99999),
   ];
