@@ -2,7 +2,9 @@ plugins {
     id("com.android.application")
 }
 
-val configuredServerUrl = providers.gradleProperty("LINGJING_SERVER_URL").orElse("").get()
+val configuredServerUrl = providers.gradleProperty("LINGJING_SERVER_URL")
+    .orElse("https://lingjing-role-chat.n2zhsh00.chatgpt.site")
+    .get()
 val escapedServerUrl = configuredServerUrl.replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
@@ -13,8 +15,8 @@ android {
         applicationId = "com.lingjing.trial"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-trial"
+        versionCode = 3
+        versionName = "0.3.0-public-trial"
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"$escapedServerUrl\"")
     }
 

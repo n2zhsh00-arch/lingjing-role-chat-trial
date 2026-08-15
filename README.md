@@ -64,6 +64,13 @@ npm run dev:lan
 
 公网部署会设置 `APP_ENV=production`，隐藏上述演示账号快捷入口、不创建共享体验用户，并要求由托管平台 Secret 提供独立的 `SEED_ADMIN_PASSWORD`。管理员密码不会进入浏览器、APK 或 Git 仓库。
 
+当前公网试用地址：
+
+- 用户端：<https://lingjing-role-chat.n2zhsh00.chatgpt.site>
+- 独立管理后台：<https://lingjing-role-chat.n2zhsh00.chatgpt.site/admin>
+
+安卓 `0.3.0-public-trial` 起会默认连接这个 HTTPS 地址，首次安装即可打开公网客户前端；顶部“服务器”入口仍允许开发者切换到其他环境。
+
 ## 安卓试用 App
 
 `android/` 是一个可安装的原生安卓客户端壳（最低 Android 7.0）。它不会在手机里另建角色或聊天数据库，也不包含 Kimi Key；App 直接加载用户填写的网页版服务地址，继续使用网页的同源 API、登录体系和服务端数据库。
@@ -97,7 +104,7 @@ cd android
 .\gradlew.bat assembleDebug
 ```
 
-若希望构建时预填正式服务地址：
+项目默认预填当前公网试用地址。若希望构建时改用其他服务地址：
 
 ```powershell
 .\gradlew.bat assembleDebug -PLINGJING_SERVER_URL=https://your-domain.example

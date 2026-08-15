@@ -59,6 +59,7 @@ test("android shell connects to the same configurable web service", async () => 
   assert.match(activity, /刷新角色与对话数据/);
   assert.match(manifest, /android\.permission\.INTERNET/);
   assert.match(androidBuild, /LINGJING_SERVER_URL/);
+  assert.match(androidBuild, /https:\/\/lingjing-role-chat\.n2zhsh00\.chatgpt\.site/);
   assert.doesNotMatch(activity, /KIMI_API_KEY|api\.moonshot\.cn/);
 });
 

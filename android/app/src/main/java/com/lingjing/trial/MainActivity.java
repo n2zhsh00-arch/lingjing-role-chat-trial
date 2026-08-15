@@ -146,7 +146,7 @@ public final class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
-        settings.setUserAgentString(settings.getUserAgentString() + " LingjingAndroid/0.2.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " LingjingAndroid/0.3.0");
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
