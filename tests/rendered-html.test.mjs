@@ -63,11 +63,12 @@ test("android shell connects to the same configurable web service", async () => 
 });
 
 test("public deployment requires a private admin seed and hides demo shortcuts", async () => {
-  const [database, bootstrap, customer, admin] = await Promise.all([
+  const [database, bootstrap, customer, admin, security] = await Promise.all([
     readFile(new URL("../lib/database.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/bootstrap/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/components/CustomerApp.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/components/AdminApp.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../lib/security.ts", import.meta.url), "utf8"),
   ]);
   assert.match(database, /APP_ENV === "production"/);
   assert.match(database, /SEED_ADMIN_PASSWORD runtime secret/);
@@ -75,4 +76,6 @@ test("public deployment requires a private admin seed and hides demo shortcuts",
   assert.match(bootstrap, /demoAccountsEnabled: !isPublicDeployment\(\)/);
   assert.match(customer, /data\.demoAccountsEnabled/);
   assert.match(admin, /setDemoAccountsEnabled/);
+  assert.match(security, /derivePasswordHash\(password, salt, 100_000\)/);
+  assert.match(security, /\[100_000, 120_000\]/);
 });
