@@ -80,3 +80,12 @@ test("public deployment requires a private admin seed and hides demo shortcuts",
   assert.match(security, /derivePasswordHash\(password, salt, 100_000\)/);
   assert.match(security, /\[100_000, 120_000\]/);
 });
+
+test("admin can revoke every active admin session server-side", async () => {
+  const route = await readFile(new URL("../app/api/admin/sessions/route.ts", import.meta.url), "utf8");
+  assert.match(route, /export async function DELETE/);
+  assert.match(route, /requireAdmin\(request\)/);
+  assert.match(route, /DELETE FROM sessions WHERE user_id = \?/);
+  assert.match(route, /bind\(admin\.id\)/);
+  assert.match(route, /clearAuthCookie\(request\)/);
+});
