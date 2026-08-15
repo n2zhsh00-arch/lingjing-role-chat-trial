@@ -2,15 +2,36 @@
 
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { AppUser, CharacterPublic, ChatMessage, ConversationSummary } from "../../lib/types";
+import type { AppUser, CharacterPublic, ChatMessage, ConversationSummary, DailyChatMode, InteractionMode } from "../../lib/types";
 
 type Bootstrap = {
   user: AppUser | null;
   characters: CharacterPublic[];
   conversations: ConversationSummary[];
+  chatModes: DailyChatMode[];
   provider: string;
   demoMode: boolean;
 };
+
+type ModePickerRequest = { characterId: string; newChat?: boolean; conversationId?: string };
+
+const modeOptions: Array<{
+  id: InteractionMode;
+  eyebrow: string;
+  title: string;
+  description: string;
+  length: string;
+  bars: number;
+}> = [
+  { id: "character_leads", eyebrow: "TA 多说一点", title: "听 TA 说说", description: "角色更主动分享见闻和心情，你可以安静听，也可以简单回应。", length: "较长回复", bars: 3 },
+  { id: "balanced", eyebrow: "默认 · 有来有回", title: "自然互动", description: "默认节奏。打趣、回应和追问更均衡，适合轻松聊几句。", length: "标准回复", bars: 2 },
+  { id: "user_leads", eyebrow: "我多说一点", title: "听我说说", description: "角色少说、认真听，适合倾诉今天的糟心事或分享开心。", length: "精简回复", bars: 1 },
+];
+
+function modeExpiryLabel(value: string) {
+  const expires = new Date(value);
+  return `${expires.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" })} ${expires.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })} 后可重选`;
+}
 
 type ConversationPayload = {
   conversation: { id: string; characterId: string; title: string; updatedAt: string };
@@ -44,6 +65,8 @@ export default function CustomerApp() {
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
   const [topupOpen, setTopupOpen] = useState(false);
+  const [modePicker, setModePicker] = useState<ModePickerRequest | null>(null);
+  const [modeSaving, setModeSaving] = useState(false);
   const [lastCharacterId, setLastCharacterId] = useState(() => {
     if (typeof window === "undefined") return "";
     try { return JSON.parse(localStorage.getItem("lingjing:recent-ui") ?? "{}").lastCharacterId ?? ""; }
@@ -108,7 +131,7 @@ export default function CustomerApp() {
     await refresh();
   }
 
-  async function openCharacter(characterId: string, newChat = false) {
+  async function openCharacterNow(characterId: string, newChat = false) {
     setOpening(characterId);
     setNotice("");
     try {
@@ -126,7 +149,16 @@ export default function CustomerApp() {
     } finally { setOpening(null); }
   }
 
-  async function openConversation(id: string) {
+  async function openCharacter(characterId: string, newChat = false) {
+    const preference = data?.chatModes.find((item) => item.characterId === characterId);
+    if (!preference) {
+      setModePicker({ characterId, newChat });
+      return;
+    }
+    await openCharacterNow(characterId, newChat);
+  }
+
+  async function openConversationNow(id: string) {
     setOpening(id);
     try {
       const payload = await requestJson<ConversationPayload>(`/api/conversations?id=${encodeURIComponent(id)}`);
@@ -134,6 +166,37 @@ export default function CustomerApp() {
       setScreen("chat");
     } catch (error) { setNotice(error instanceof Error ? error.message : "无法载入会话"); }
     finally { setOpening(null); }
+  }
+
+  async function openConversation(id: string) {
+    const conversation = data?.conversations.find((item) => item.id === id);
+    if (conversation && !data?.chatModes.find((item) => item.characterId === conversation.characterId)) {
+      setModePicker({ characterId: conversation.characterId, conversationId: id });
+      return;
+    }
+    await openConversationNow(id);
+  }
+
+  async function chooseMode(mode: InteractionMode) {
+    if (!modePicker || modeSaving) return;
+    const request = modePicker;
+    setModeSaving(true);
+    setNotice("");
+    try {
+      const result = await requestJson<{ preference: DailyChatMode }>("/api/chat-mode", {
+        method: "POST",
+        body: JSON.stringify({ characterId: request.characterId, mode }),
+      });
+      setData((current) => current ? {
+        ...current,
+        chatModes: [...current.chatModes.filter((item) => item.characterId !== request.characterId), result.preference],
+      } : current);
+      setModePicker(null);
+      if (request.conversationId) await openConversationNow(request.conversationId);
+      else await openCharacterNow(request.characterId, request.newChat);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "无法保存今天的相处方式");
+    } finally { setModeSaving(false); }
   }
 
   async function sendMessage() {
@@ -216,6 +279,10 @@ export default function CustomerApp() {
 
   const user = data.user;
   const recentByCharacter = new Map(data.conversations.map((conversation) => [conversation.characterId, conversation]));
+  const modeByCharacter = new Map(data.chatModes.map((preference) => [preference.characterId, preference]));
+  const activeMode = active ? modeByCharacter.get(active.character.id) : undefined;
+  const activeModeOption = modeOptions.find((option) => option.id === activeMode?.mode);
+  const pickerCharacter = modePicker ? data.characters.find((character) => character.id === modePicker.characterId) : undefined;
   return (
     <main className="app-shell">
       <aside className="app-sidebar">
@@ -241,9 +308,11 @@ export default function CustomerApp() {
           <div className="character-grid">
             {data.characters.map((character, index) => {
               const recent = recentByCharacter.get(character.id);
+              const dailyMode = modeByCharacter.get(character.id);
+              const dailyModeOption = modeOptions.find((option) => option.id === dailyMode?.mode);
               return <button type="button" className={`character-card accent-${character.accent}`} key={character.id} onClick={() => openCharacter(character.id)}>
                 <div className="character-visual"><span className="card-number">0{index + 1}</span><div className="portrait-letter">{character.avatar}</div><div className="visual-label">{index === 0 ? "倾听" : index === 1 ? "拉扯" : "出发"}</div></div>
-                <div className="character-info"><div className="character-title"><div><h2>{character.name}</h2><p>{character.tagline}</p></div><span className="character-arrow" aria-hidden="true">{opening === character.id ? "…" : "↗"}</span></div><p className="presentation">{character.presentation}</p><div className="trait-row">{character.personality.split(/[、，]/).slice(0, 3).map((trait) => <span key={trait}>{trait.slice(0, 6)}</span>)}</div><footer><span>{recent ? `上次对话 · ${timeLabel(recent.updatedAt)}` : "还未认识"}</span><b>{recent ? "继续故事" : "初次见面"} →</b></footer></div>
+                <div className="character-info"><div className="character-title"><div><h2>{character.name}</h2><p>{character.tagline}</p></div><span className="character-arrow" aria-hidden="true">{opening === character.id ? "…" : "↗"}</span></div><p className="presentation">{character.presentation}</p><div className="trait-row">{character.personality.split(/[、，]/).slice(0, 3).map((trait) => <span key={trait}>{trait.slice(0, 6)}</span>)}</div>{dailyModeOption && <div className="daily-mode-tag"><i /> 今日 · {dailyModeOption.title}</div>}<footer><span>{recent ? `上次对话 · ${timeLabel(recent.updatedAt)}` : "还未认识"}</span><b>{recent ? "继续故事" : "初次见面"} →</b></footer></div>
                 {lastCharacterId === character.id && <span className="last-viewed">最近访问</span>}
               </button>;
             })}
@@ -252,7 +321,7 @@ export default function CustomerApp() {
         </section>
       ) : (
         <section className="chat-view">
-          <header className="chat-header"><button className="back-button" onClick={() => setScreen("explore")}>←</button><div className={`chat-avatar accent-${active.character.accent}`}>{active.character.avatar}<i /></div><div className="chat-identity"><h2>{active.character.name}</h2><p>{active.character.tagline}</p></div><div className="chat-meta"><span><i /> {data.provider}</span><button onClick={() => openCharacter(active.character.id, true)}>＋ 新对话</button></div></header>
+          <header className="chat-header"><button className="back-button" onClick={() => setScreen("explore")}>←</button><div className={`chat-avatar accent-${active.character.accent}`}>{active.character.avatar}<i /></div><div className="chat-identity"><h2>{active.character.name}</h2><p>{active.character.tagline}</p></div>{activeMode && activeModeOption && <div className="active-mode-pill"><span>{activeModeOption.title}</span><small>{modeExpiryLabel(activeMode.expiresAt)}</small></div>}<div className="chat-meta"><span><i /> {data.provider}</span><button onClick={() => openCharacter(active.character.id, true)}>＋ 新对话</button></div></header>
           <div className="chat-stage">
             <div className="chat-date"><span>故事继续</span></div>
             {active.messages.map((message) => <div className={`message-row ${message.role}`} key={message.id}>{message.role === "assistant" && <div className={`message-avatar accent-${active.character.accent}`}>{active.character.avatar}</div>}<div className="message-wrap"><div className="message-bubble">{message.content.split("\n").map((line, index) => <span key={index}>{line || <br />}</span>)}</div>{message.role === "assistant" && message.cost > 0 && <small>本次消耗 {message.cost} 灵感值</small>}</div>{message.role === "user" && <div className="message-avatar user">{user.name.slice(0, 1)}</div>}</div>)}
@@ -263,6 +332,7 @@ export default function CustomerApp() {
         </section>
       )}
 
+      {modePicker && pickerCharacter && <div className="modal-backdrop mode-backdrop"><section className="mode-modal"><button type="button" className="mode-close" aria-label="暂时不选择" onClick={() => setModePicker(null)}>×</button><div className={`mode-character accent-${pickerCharacter.accent}`}>{pickerCharacter.avatar}</div><span className="mode-kicker">TODAY&apos;S RHYTHM · 24H</span><h2>今天，想怎么和{pickerCharacter.name}相处？</h2><p>选择会决定角色今天回应你的方式和文字长度。保存后 24 小时内保持不变，到期后可以重新选择。</p><div className="mode-options">{modeOptions.map((option, index) => <button type="button" disabled={modeSaving} key={option.id} onClick={() => chooseMode(option.id)}><span className="mode-index">0{index + 1}</span><div><small>{option.eyebrow}</small><b>{option.title}</b><p>{option.description}</p></div><aside><span>{option.length}</span><i>{Array.from({ length: 3 }, (_, bar) => <em className={bar < option.bars ? "filled" : ""} key={bar} />)}</i></aside></button>)}</div><div className="mode-lock-note"><i>⌛</i><span><b>每位角色独立选择</b><small>这项偏好保存在服务端，不会因刷新页面而改变。</small></span></div></section></div>}
       {topupOpen && <div className="modal-backdrop"><section className="topup-modal"><button className="modal-close" onClick={() => setTopupOpen(false)}>×</button><span className="demo-badge">DEMO · 不会产生真实扣款</span><h2>补充一点灵感</h2><p>选择演示额度包，用于验证余额增加与对话消耗流程。</p><div className="topup-options">{[[300,"一杯茶的时间"],[800,"一段长谈"],[2000,"慢慢认识"]].map(([amount,label]) => <button key={amount} onClick={() => topup(Number(amount))}><span>＋{amount}</span><b>{label}</b><small>¥ 0.00 · 演示</small></button>)}</div><div className="payment-seam"><b>正式版支付预留</b><span>微信支付 / 支付宝</span><p>上线前需完成商户进件，并在服务端验证签名回调。</p></div></section></div>}
     </main>
   );

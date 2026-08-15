@@ -37,6 +37,18 @@ export const characters = sqliteTable("characters", {
   updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (table) => [index("idx_characters_published").on(table.isPublished, table.updatedAt)]);
 
+export const dailyChatPreferences = sqliteTable("daily_chat_preferences", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  characterId: text("character_id").notNull().references(() => characters.id, { onDelete: "cascade" }),
+  mode: text("mode").notNull(),
+  selectedAt: text("selected_at").notNull(),
+  expiresAt: text("expires_at").notNull(),
+}, (table) => [
+  uniqueIndex("idx_daily_chat_preferences_user_character").on(table.userId, table.characterId),
+  index("idx_daily_chat_preferences_user_expiry").on(table.userId, table.expiresAt),
+]);
+
 export const conversations = sqliteTable("conversations", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

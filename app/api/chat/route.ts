@@ -3,8 +3,9 @@ import { getChatProvider, type ProviderCharacter, type ProviderMessage } from ".
 import { ensureDatabase, getDatabase } from "../../../lib/database";
 import { cleanText, routeError } from "../../../lib/http";
 import { newId } from "../../../lib/security";
+import type { InteractionMode } from "../../../lib/types";
 
-type ChatContext = ProviderCharacter & { conversationId: string };
+type ChatContext = Omit<ProviderCharacter, "interactionMode"> & { conversationId: string; interactionMode: InteractionMode | null };
 
 export async function POST(request: Request) {
   try {
@@ -19,11 +20,14 @@ export async function POST(request: Request) {
     const database = getDatabase();
     const context = await database.prepare(
       `SELECT c.id AS conversationId, ch.id, ch.name, ch.personality,
-        ch.speech_habits AS speechHabits, ch.chat_style AS chatStyle, ch.system_prompt AS systemPrompt
+        ch.speech_habits AS speechHabits, ch.chat_style AS chatStyle, ch.system_prompt AS systemPrompt,
+        p.mode AS interactionMode
        FROM conversations c JOIN characters ch ON ch.id = c.character_id
+       LEFT JOIN daily_chat_preferences p ON p.user_id = c.user_id AND p.character_id = ch.id AND p.expires_at > ?
        WHERE c.id = ? AND c.user_id = ?`,
-    ).bind(conversationId, user.id).first<ChatContext>();
+    ).bind(new Date().toISOString(), conversationId, user.id).first<ChatContext>();
     if (!context) return Response.json({ error: "会话不存在" }, { status: 404 });
+    if (!context.interactionMode) return Response.json({ error: "请先选择今天与这个角色的相处方式" }, { status: 409 });
 
     const userMessageId = newId("msg");
     await database.prepare(
@@ -36,9 +40,10 @@ export async function POST(request: Request) {
     ).bind(conversationId).all<ProviderMessage>();
     const history = [...newestFirst].reverse();
     const provider = getChatProvider();
+    const providerCharacter: ProviderCharacter = { ...context, interactionMode: context.interactionMode };
     let reply: string;
     try {
-      reply = await provider.reply(context, history);
+      reply = await provider.reply(providerCharacter, history);
     } catch (providerError) {
       console.error(providerError);
       return Response.json({ error: "角色暂时没有接上这句话。你的消息已保存，可以稍后重试。" }, { status: 502 });

@@ -56,6 +56,16 @@ const schemaStatements = [
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`,
   "CREATE INDEX IF NOT EXISTS idx_characters_published ON characters(is_published, updated_at)",
+  `CREATE TABLE IF NOT EXISTS daily_chat_preferences (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+    mode TEXT NOT NULL,
+    selected_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  )`,
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_chat_preferences_user_character ON daily_chat_preferences(user_id, character_id)",
+  "CREATE INDEX IF NOT EXISTS idx_daily_chat_preferences_user_expiry ON daily_chat_preferences(user_id, expires_at)",
   `CREATE TABLE IF NOT EXISTS conversations (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

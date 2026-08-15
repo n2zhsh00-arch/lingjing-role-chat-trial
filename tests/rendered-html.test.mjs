@@ -32,12 +32,18 @@ test("server-renders a distinct admin entry", async () => {
 });
 
 test("keeps provider secrets server-side and preserves both adapters", async () => {
-  const [provider, customer] = await Promise.all([
+  const [provider, customer, chatModeRoute] = await Promise.all([
     readFile(new URL("../lib/chat-provider.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/components/CustomerApp.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/chat-mode/route.ts", import.meta.url), "utf8"),
   ]);
   assert.match(provider, /class MockReplyAdapter/);
   assert.match(provider, /class KimiReplyAdapter/);
   assert.match(provider, /KIMI_API_KEY/);
   assert.doesNotMatch(customer, /KIMI_API_KEY|api\.moonshot\.cn/);
+  assert.match(customer, /听 TA 说说/);
+  assert.match(customer, /自然互动/);
+  assert.match(customer, /听我说说/);
+  assert.match(chatModeRoute, /24 \* 60 \* 60 \* 1000/);
+  assert.match(chatModeRoute, /今天的相处方式已经选好/);
 });

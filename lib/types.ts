@@ -6,6 +6,15 @@ export type AppUser = {
   credits: number;
 };
 
+export type InteractionMode = "character_leads" | "balanced" | "user_leads";
+
+export type DailyChatMode = {
+  characterId: string;
+  mode: InteractionMode;
+  selectedAt: string;
+  expiresAt: string;
+};
+
 export type CharacterPublic = {
   id: string;
   name: string;
