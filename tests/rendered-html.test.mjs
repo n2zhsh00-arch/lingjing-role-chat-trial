@@ -31,12 +31,12 @@ test("server-renders a distinct admin entry", async () => {
   assert.match(html, /正在进入管理后台/);
 });
 
-test("server-renders the one-time admin password reset entry", async () => {
-  const response = await render("/admin/reset");
+test("server-renders the one-time highest-admin setup entry", async () => {
+  const response = await render("/admin/setup");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<title>管理员密码重置 · 灵境<\/title>/);
-  assert.match(html, /一次性安全入口/);
+  assert.match(html, /<title>创建最高管理员 · 灵境<\/title>/);
+  assert.match(html, /一次性所有者入口/);
 });
 
 test("keeps provider secrets server-side and preserves both adapters", async () => {
@@ -110,6 +110,8 @@ test("password reset uses a hashed, expiring, one-time token without browser per
   assert.match(route, /sha256Base64Url\(token\)/);
   assert.match(route, /admin_password_resets/);
   assert.match(route, /DELETE FROM sessions WHERE user_id IN/);
+  assert.match(route, /UPDATE users SET role = 'user'/);
+  assert.match(route, /email = \?, name = \?, password_hash = \?/);
   assert.match(component, /window\.location\.hash/);
   assert.match(component, /window\.history\.replaceState/);
   assert.doesNotMatch(component, /localStorage|sessionStorage/);
